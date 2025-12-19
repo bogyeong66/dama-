@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>장소를 여행하는 다마고치</title>
+    <style>
+        body {
+            font-family: 'Apple SD Gothic Neo', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .game-card {
+            background: white;
+            border: 8px solid #333;
+            border-radius: 40px;
+            padding: 25px;
+            width: 360px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        /* 캐릭터가 움직이는 공간 (배경 포함) */
+        .play-area {
+            width: 100%;
+            height: 220px;
+            background-color: #fff;
+            background-size: cover;
+            background-position: center;
+            border-radius: 20px;
+            position: relative;
+            margin-bottom: 20px;
+            overflow: hidden;
+            border: 3px solid #eee;
+            transition: background 0.5s ease-in-out;
+            /* 기본 배경: 집 */
+            background-image: url('https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=400&q=80');
+        }
+
+        #pet {
+            font-size: 55px;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            transition: left 0.1s, top 0.1s, transform 0.2s;
+            z-index: 10;
+        }
+
+        .stats-container {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 12px;
+            margin-bottom: 15px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .progress-bar {
+            width: 150px;
+            height: 12px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            background: #2ed573;
+            transition: width 0.3s;
+        }
+
+        .location-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            background: #333;
+            color: white;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .guide {
+            font-size: 11px;
+            color: #666;
+            line-height: 1.6;
+            background: #eee;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            background: #57606f;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 0 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <div id="loc-name" class="location-badge">🏠 우리 집</div>
+    
+    <div class="play-area" id="area">
+        <div id="pet">🐥</div>
+    </div>
+
+    <div class="stats-container">
+        <div class="stat-row">
+            <span>🍔 배부름</span>
+            <div class="progress-bar"><div id="hunger-bar" class="progress-fill"></div></div>
+        </div>
+        <div class="stat-row">
+            <span>❤️ 행복도</span>
+            <div class="progress-bar"><div id="happy-bar" class="progress-fill" style="background:#ff4757;"></div></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="action('feed')">먹이주기</button>
+        <button onclick="action('play')">쓰다듬기</button>
+    </div>
+
+    <div class="guide">
+        <b>[이동]</b> 1(오른쪽) 2(왼쪽) 3(위) 4(아래)<br>
+        <b>[장소]</b> 6(집) 7(학교) 8(바다)
+    </div>
+</div>
+
+<script>
+    let hunger = 100;
+    let happiness = 100;
+    let isDead = false;
+    let posX = 50;
+    let posY = 50;
+
+    const pet = document.getElementById('pet');
+    const area = document.getElementById('area');
+    const locName = document.getElementById('loc-name');
+    const hungerBar = document.getElementById('hunger-bar');
+    const happyBar = document.getElementById('happy-bar');
+
+    // 배경 이미지 주소 (Unsplash 무료 이미지)
+    const backgrounds = {
+        house: "url('https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=400&q=80')",
+        school: "url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=400&q=80')",
+        sea: "url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80')"
+    };
+
+    window.addEventListener('keydown', (e) => {
+        if (isDead) return;
+
+        // 이동 로직 (1, 2, 3, 4)
+        const step = 7;
+        if (e.key === '1') {
+            posX = Math.min(posX + step, 85);
+            pet.style.transform = 'translate(-50%, -50%) scaleX(1)';
+        } else if (e.key === '2') {
+            posX = Math.max(posX - step, 15);
+            pet.style.transform = 'translate(-50%, -50%) scaleX(-1)';
+        } else if (e.key === '3') {
+            posY = Math.max(posY - step, 15);
+        } else if (e.key === '4') {
+            posY = Math.min(posY + step, 85);
+        }
+
+        // 장소 변경 로직 (6, 7, 8)
+        if (e.key === '6') {
+            area.style.backgroundImage = backgrounds.house;
+            locName.innerText = "🏠 우리 집";
+            happiness += 5;
+        } else if (e.key === '7') {
+            area.style.backgroundImage = backgrounds.school;
+            locName.innerText = "🏫 학교";
+            happiness += 2; // 공부는 조금만 행복함
+        } else if (e.key === '8') {
+            area.style.backgroundImage = backgrounds.sea;
+            locName.innerText = "🏖️ 푸른 바다";
+            happiness += 10;
+        }
+
+        pet.style.left = posX + "%";
+        pet.style.top = posY + "%";
+        updateUI();
+    });
+
+    // 게임 루프
+    setInterval(() => {
+        if (!isDead) {
+            hunger -= 3;
+            happiness -= 2;
+            updateUI();
+            if (hunger <= 0 || happiness <= 0) {
+                isDead = true;
+                pet.innerText = "👻";
+                alert("다마고치가 너무 힘들어 떠났습니다...");
+                location.reload();
+            }
+        }
+    }, 3000);
+
+    function updateUI() {
+        hunger = Math.max(0, Math.min(hunger, 100));
+        happiness = Math.max(0, Math.min(happiness, 100));
+        hungerBar.style.width = hunger + "%";
+        happyBar.style.width = happiness + "%";
+    }
+
+    function action(type) {
+        if (isDead) return;
+        if (type === 'feed') {
+            hunger = Math.min(hunger + 20, 100);
+            pet.style.transform = 'translate(-50%, -50%) scale(1.3)';
+            setTimeout(() => pet.style.transform = 'translate(-50%, -50%) scale(1)', 200);
+        }
+        if (type === 'play') {
+            happiness = Math.min(happiness + 20, 100);
+            pet.style.transform = 'translate(-50%, -50%) translateY(-20px)';
+            setTimeout(() => pet.style.transform = 'translate(-50%, -50%) translateY(0)', 200);
+        }
+        updateUI();
+    }
+</script>
+
+</body>
+</html>
